@@ -9,9 +9,9 @@ import com.lemma.core.service.FakeBlockchainClient;
 import com.lemma.core.service.InMemoryEthTransactionRepository;
 import com.lemma.core.service.InMemoryUserRepository;
 import com.lemma.core.service.TransactionService;
-import com.lemma.socket.ShutdownNotice;
-import com.lemma.socket.SubscribeRequest;
-import com.lemma.socket.TaskCompletedNotice;
+import com.lemma.blockchain.socket.ComunicadoDeDesligamento;
+import com.lemma.blockchain.socket.PedidoDeAssinatura;
+import com.lemma.blockchain.socket.AvisoDeTaskConcluida;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,12 +39,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * TaskNoticeListener contra um servidor falso em loopback (ServerSocket na porta 0),
+ * OuvinteDeComunicado contra um servidor falso em loopback (ServerSocket na porta 0),
  * que se comporta como o do Blockchain Service: ObjectOutputStream antes do
  * ObjectInputStream e reset() depois de cada envio. O TransactionService é o real,
  * com repositórios em memória, e registra cada chamada do CT15.
  */
-class TaskNoticeListenerTest {
+class OuvinteDeComunicadoTest {
 
     private static final String SERVICE_KEY = "chave-de-teste-do-socket";
     private static final String HASH = "0x5c504ed432cb51138bcf09aa5e8a410dd4a1e204ef84bfed1be16dfba1b22060";
@@ -54,7 +54,7 @@ class TaskNoticeListenerTest {
     private final InMemoryEthTransactionRepository transactions = new InMemoryEthTransactionRepository();
     private final RecordingTransactionService service = new RecordingTransactionService(transactions);
     private FakeServer server;
-    private TaskNoticeListener listener;
+    private OuvinteDeComunicado listener;
 
     @BeforeEach
     void startServer() throws IOException {
@@ -72,7 +72,7 @@ class TaskNoticeListenerTest {
     }
 
     private void startListener(int port) {
-        listener = new TaskNoticeListener("localhost", port, SERVICE_KEY, service, RETRY);
+        listener = new OuvinteDeComunicado("localhost", port, SERVICE_KEY, service, RETRY);
         listener.start();
     }
 
@@ -85,8 +85,8 @@ class TaskNoticeListenerTest {
                 new BigDecimal("0.01").setScale(18), Instant.parse("2026-10-20T14:35:00Z")));
     }
 
-    private static TaskCompletedNotice confirmed(String taskId) {
-        return new TaskCompletedNotice(taskId, "CONFIRMED", HASH, null, UPDATED_AT);
+    private static AvisoDeTaskConcluida confirmed(String taskId) {
+        return new AvisoDeTaskConcluida(taskId, "CONFIRMED", HASH, null, UPDATED_AT);
     }
 
     /** Resultado da próxima chamada ao CT15: "OK" ou o código do erro. */
@@ -100,7 +100,7 @@ class TaskNoticeListenerTest {
     void subscribesWithServiceKey() throws Exception {
         startListener(server.port());
 
-        SubscribeRequest request = server.accept();
+        PedidoDeAssinatura request = server.accept();
 
         assertEquals(SERVICE_KEY, request.getServiceKey());
         assertFalse(request.toString().contains(SERVICE_KEY));
@@ -112,7 +112,7 @@ class TaskNoticeListenerTest {
         startListener(server.port());
         server.accept();
 
-        server.send(new TaskCompletedNotice(taskId(1), "FAILED", null, "REJECTED_BY_NETWORK", UPDATED_AT));
+        server.send(new AvisoDeTaskConcluida(taskId(1), "FAILED", null, "REJECTED_BY_NETWORK", UPDATED_AT));
 
         assertEquals("OK", nextOutcome());
         assertEquals(new TaskCompletedRequest(taskId(1), "FAILED", null, "REJECTED_BY_NETWORK", UPDATED_AT),
@@ -150,7 +150,7 @@ class TaskNoticeListenerTest {
         server.accept();
 
         server.dropConnection();
-        SubscribeRequest again = server.accept();
+        PedidoDeAssinatura again = server.accept();
         server.send(confirmed(taskId(1)));
 
         assertEquals(SERVICE_KEY, again.getServiceKey());
@@ -158,13 +158,13 @@ class TaskNoticeListenerTest {
     }
 
     @Test
-    void reconnectsAfterShutdownNotice() throws Exception {
+    void reconnectsAfterComunicadoDeDesligamento() throws Exception {
         savePending(taskId(1));
-        try (LogCapture logs = new LogCapture(TaskNoticeListener.class)) {
+        try (LogCapture logs = new LogCapture(OuvinteDeComunicado.class)) {
             startListener(server.port());
             server.accept();
 
-            server.send(new ShutdownNotice());
+            server.send(new ComunicadoDeDesligamento());
             server.accept();
             server.send(confirmed(taskId(1)));
 
@@ -176,14 +176,14 @@ class TaskNoticeListenerTest {
     @Test
     void ignoresUnknownTaskAndInvalidNoticeWithoutStopping() throws Exception {
         savePending(taskId(1));
-        try (LogCapture logs = new LogCapture(TaskNoticeListener.class)) {
+        try (LogCapture logs = new LogCapture(OuvinteDeComunicado.class)) {
             startListener(server.port());
             server.accept();
 
             server.send(confirmed(taskId(99)));                                               // desconhecida
-            server.send(new TaskCompletedNotice(taskId(1), "PENDING", null, null, UPDATED_AT));  // status inválido
-            server.send(new TaskCompletedNotice(taskId(1), "CONFIRMED", null, null, UPDATED_AT)); // sem hash
-            server.send(new TaskCompletedNotice(taskId(1), "FAILED", HASH, null, UPDATED_AT));    // sem motivo
+            server.send(new AvisoDeTaskConcluida(taskId(1), "PENDING", null, null, UPDATED_AT));  // status inválido
+            server.send(new AvisoDeTaskConcluida(taskId(1), "CONFIRMED", null, null, UPDATED_AT)); // sem hash
+            server.send(new AvisoDeTaskConcluida(taskId(1), "FAILED", HASH, null, UPDATED_AT));    // sem motivo
             server.send(confirmed(taskId(1)));
 
             assertEquals("TRANSACTION_NOT_FOUND", nextOutcome());
@@ -219,7 +219,7 @@ class TaskNoticeListenerTest {
         int closedPort = server.port();
         server.close(); // nada escutando nessa porta
 
-        try (LogCapture logs = new LogCapture(TaskNoticeListener.class)) {
+        try (LogCapture logs = new LogCapture(OuvinteDeComunicado.class)) {
             startListener(closedPort);
             Thread.sleep(RETRY.toMillis() * 8);
             listener.shutdown();
@@ -272,14 +272,14 @@ class TaskNoticeListenerTest {
         }
 
         /** Aceita a próxima conexão e devolve a assinatura que o cliente mandou. */
-        SubscribeRequest accept() throws Exception {
+        PedidoDeAssinatura accept() throws Exception {
             connection = serverSocket.accept();
             connection.setSoTimeout(5000);
             accepted++;
             out = new ObjectOutputStream(connection.getOutputStream());
             out.flush();
             in = new ObjectInputStream(connection.getInputStream());
-            return (SubscribeRequest) in.readObject();
+            return (PedidoDeAssinatura) in.readObject();
         }
 
         void send(Object message) throws IOException {

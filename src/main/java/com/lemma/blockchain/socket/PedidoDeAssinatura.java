@@ -1,16 +1,16 @@
-package com.lemma.socket;
+package com.lemma.blockchain.socket;
 
 /**
- * Primeira mensagem do cliente (Core API): pede para receber os avisos de task
+ * Primeiro comunicado do cliente (Core API): pede para receber os avisos de task
  * concluída, provando que conhece a SERVICE_KEY (CT27). Arquivo idêntico no Core API.
  */
-public class SubscribeRequest extends Message {
+public class PedidoDeAssinatura extends Comunicado {
 
     private static final long serialVersionUID = 1L;
 
     private final String serviceKey;
 
-    public SubscribeRequest(String serviceKey) {
+    public PedidoDeAssinatura(String serviceKey) {
         this.serviceKey = serviceKey;
     }
 
@@ -21,6 +21,6 @@ public class SubscribeRequest extends Message {
     /** Nunca imprime a chave. */
     @Override
     public String toString() {
-        return "SubscribeRequest[serviceKey=***]";
+        return "PedidoDeAssinatura[serviceKey=***]";
     }
 }

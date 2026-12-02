@@ -27,7 +27,7 @@ import com.lemma.core.service.MarketService;
 import com.lemma.core.service.TransactionService;
 import com.lemma.core.service.UserService;
 import com.lemma.core.service.WalletService;
-import com.lemma.core.socket.TaskNoticeListener;
+import com.lemma.core.socket.OuvinteDeComunicado;
 import io.javalin.Javalin;
 import io.javalin.config.JavalinConfig;
 import org.hibernate.SessionFactory;
@@ -103,7 +103,7 @@ public class Main {
                 .start(config.serverPort());
 
         // Canal de socket do Blockchain Service (CT27), só depois de o Javalin estar no ar.
-        TaskNoticeListener taskNoticeListener = startTaskNoticeListener(config, transactionService);
+        OuvinteDeComunicado taskNoticeListener = startOuvinteDeComunicado(config, transactionService);
 
         // Desligamento limpo: o docker stop manda SIGTERM, a JVM roda este gancho,
         // o Javalin termina as requisições em andamento e só depois o banco é fechado.
@@ -123,13 +123,13 @@ public class Main {
      * Sobe a thread que ouve os avisos de task concluída pelo socket (CT27), com a
      * mesma SERVICE_KEY do webhook. TASK_SOCKET_PORT=0 desativa: devolve null.
      */
-    static TaskNoticeListener startTaskNoticeListener(AppConfig config, TransactionService transactionService) {
+    static OuvinteDeComunicado startOuvinteDeComunicado(AppConfig config, TransactionService transactionService) {
         if (config.taskSocketPort() == 0) {
             log.info("socket: canal de avisos desativado (TASK_SOCKET_PORT=0)");
             return null;
         }
-        TaskNoticeListener listener = new TaskNoticeListener(config.taskSocketHost(), config.taskSocketPort(),
-                config.serviceKey(), transactionService, TaskNoticeListener.RETRY_DELAY);
+        OuvinteDeComunicado listener = new OuvinteDeComunicado(config.taskSocketHost(), config.taskSocketPort(),
+                config.serviceKey(), transactionService, OuvinteDeComunicado.RETRY_DELAY);
         listener.start();
         return listener;
     }

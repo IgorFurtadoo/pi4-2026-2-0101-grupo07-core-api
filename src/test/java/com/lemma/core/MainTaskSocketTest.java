@@ -5,7 +5,7 @@ import com.lemma.core.service.FakeBlockchainClient;
 import com.lemma.core.service.InMemoryEthTransactionRepository;
 import com.lemma.core.service.InMemoryUserRepository;
 import com.lemma.core.service.TransactionService;
-import com.lemma.core.socket.TaskNoticeListener;
+import com.lemma.core.socket.OuvinteDeComunicado;
 import org.junit.jupiter.api.Test;
 
 import java.net.ServerSocket;
@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Main.startTaskNoticeListener: a porta 0 desativa o canal de socket (CT27). */
+/** Main.startOuvinteDeComunicado: a porta 0 desativa o canal de socket (CT27). */
 class MainTaskSocketTest {
 
     private final TransactionService transactionService = new TransactionService(new InMemoryUserRepository(),
@@ -37,14 +37,14 @@ class MainTaskSocketTest {
 
     @Test
     void portZeroDoesNotStartListener() {
-        assertNull(Main.startTaskNoticeListener(config(0), transactionService));
+        assertNull(Main.startOuvinteDeComunicado(config(0), transactionService));
         assertFalse(listenerThreadRunning());
     }
 
     @Test
     void startsDaemonListenerWhenPortIsSet() throws Exception {
         try (ServerSocket server = new ServerSocket(0)) {
-            TaskNoticeListener listener = Main.startTaskNoticeListener(config(server.getLocalPort()),
+            OuvinteDeComunicado listener = Main.startOuvinteDeComunicado(config(server.getLocalPort()),
                     transactionService);
             try {
                 assertNotNull(listener);

@@ -1,10 +1,11 @@
-package com.lemma.socket;
+package com.lemma.blockchain.socket;
 
 /**
- * Aviso de que uma task chegou ao estado final (CONFIRMED ou FAILED). Mesmos campos
- * do corpo do webhook CT15 (CT27). Arquivo idêntico no Core API.
+ * Aviso de que uma task chegou ao estado final (CONFIRMED ou FAILED), como o
+ * Resultado do exemplo do professor. Mesmos campos do corpo do webhook CT15 (CT27).
+ * Arquivo idêntico no Core API.
  */
-public class TaskCompletedNotice extends Message {
+public class AvisoDeTaskConcluida extends Comunicado {
 
     private static final long serialVersionUID = 1L;
 
@@ -14,8 +15,8 @@ public class TaskCompletedNotice extends Message {
     private final String failureReason;   // pode ser null
     private final String updatedAt;       // ISO-8601 UTC (Instant.toString())
 
-    public TaskCompletedNotice(String taskId, String status, String transactionHash,
-                               String failureReason, String updatedAt) {
+    public AvisoDeTaskConcluida(String taskId, String status, String transactionHash,
+                                String failureReason, String updatedAt) {
         this.taskId = taskId;
         this.status = status;
         this.transactionHash = transactionHash;
@@ -45,6 +46,6 @@ public class TaskCompletedNotice extends Message {
 
     @Override
     public String toString() {
-        return "TaskCompletedNotice[taskId=" + taskId + ", status=" + status + "]";
+        return "AvisoDeTaskConcluida[taskId=" + taskId + ", status=" + status + "]";
     }
 }
