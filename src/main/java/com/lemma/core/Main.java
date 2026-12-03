@@ -27,6 +27,7 @@ import com.lemma.core.service.MarketService;
 import com.lemma.core.service.TransactionService;
 import com.lemma.core.service.UserService;
 import com.lemma.core.service.WalletService;
+import com.lemma.core.socket.WalletSocketClient;
 import com.lemma.core.socket.OuvinteDeComunicado;
 import io.javalin.Javalin;
 import io.javalin.config.JavalinConfig;
@@ -82,10 +83,11 @@ public class Main {
                 config.serviceKey(), Duration.ofSeconds(config.externalDataTimeoutSeconds()));
         AddressHistoryClient addressHistoryClient = new AddressHistoryClient(config.externalDataServiceUrl(),
                 config.serviceKey(), Duration.ofSeconds(config.externalDataTimeoutSeconds()));
+        WalletSocketClient walletSocketClient = new WalletSocketClient(config.taskSocketHost(), config.taskSocketPort(), config.serviceKey());
         JwtService jwtService = new JwtService(config.jwtSecret(), config.jwtTtlMinutes(), Clock.systemUTC());
         UserService userService = new UserService(userRepository, passwordHasher, blockchainClient);
         AuthService authService = new AuthService(userRepository, passwordHasher, jwtService);
-        WalletService walletService = new WalletService(userRepository, blockchainClient, addressHistoryClient);
+        WalletService walletService = new WalletService(userRepository, blockchainClient, addressHistoryClient, walletSocketClient);
         TransactionService transactionService = new TransactionService(userRepository, transactionRepository,
                 blockchainClient, Clock.systemUTC());
         SlidingWindowRateLimiter marketRateLimiter = new SlidingWindowRateLimiter(config.marketRateLimitMax(),

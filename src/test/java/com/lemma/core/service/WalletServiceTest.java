@@ -1,5 +1,7 @@
 package com.lemma.core.service;
 
+import com.lemma.core.socket.WalletSocketClient;
+
 import com.lemma.core.LogCapture;
 import com.lemma.core.client.AddressHistoryClient;
 import com.lemma.core.client.FakeExternalDataService;
@@ -37,8 +39,12 @@ class WalletServiceTest {
     private final FakeBlockchainClient blockchain = new FakeBlockchainClient();
     private static final String SERVICE_KEY = "chave-de-servico-de-teste-falsa";
     private final FakeExternalDataService externalData = new FakeExternalDataService(SERVICE_KEY);
-    private final WalletService service = new WalletService(repository, blockchain,
-            new AddressHistoryClient(externalData.baseUrl(), SERVICE_KEY, Duration.ofSeconds(2)));
+    private final WalletService service = new WalletService(
+            repository,
+            blockchain,
+            new AddressHistoryClient(externalData.baseUrl(), SERVICE_KEY, Duration.ofSeconds(2)),
+            new WalletSocketClient("localhost", 8081, SERVICE_KEY)
+    );
 
     @BeforeEach
     void saveUsers() {

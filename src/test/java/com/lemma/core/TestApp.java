@@ -20,6 +20,7 @@ import com.lemma.core.service.MarketService;
 import com.lemma.core.service.TransactionService;
 import com.lemma.core.service.UserService;
 import com.lemma.core.service.WalletService;
+import com.lemma.core.socket.WalletSocketClient;
 import io.javalin.Javalin;
 import io.javalin.config.JavalinConfig;
 
@@ -97,8 +98,12 @@ public final class TestApp {
     public TestApp start(Consumer<JavalinConfig> extraRoutes) {
         UserService userService = new UserService(repository, hasher, blockchain);
         AuthService authService = new AuthService(repository, hasher, jwtService);
-        WalletService walletService = new WalletService(repository, blockchain,
-                new AddressHistoryClient(marketData.baseUrl(), SERVICE_KEY, Duration.ofSeconds(2)));
+        WalletService walletService = new WalletService(
+                repository,
+                blockchain,
+                new AddressHistoryClient(marketData.baseUrl(), SERVICE_KEY, Duration.ofSeconds(2)),
+                new WalletSocketClient("localhost", 8081, SERVICE_KEY)
+        );
         TransactionService transactionService = new TransactionService(repository, transactions, blockchain, clock);
         MarketService marketService = new MarketService(
                 new MarketDataClient(marketData.baseUrl(), SERVICE_KEY, Duration.ofSeconds(2)),

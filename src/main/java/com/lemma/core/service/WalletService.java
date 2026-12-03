@@ -14,7 +14,9 @@ import com.lemma.core.model.User;
 import com.lemma.core.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.lemma.core.socket.WalletSocketClient;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 
@@ -39,15 +41,19 @@ public class WalletService {
     private final BlockchainClient blockchainClient;
     private final AddressHistoryClient addressHistoryClient;
 
-    public WalletService(UserRepository userRepository, BlockchainClient blockchainClient,
-                         AddressHistoryClient addressHistoryClient) {
+    private final WalletSocketClient walletSocketClient;
+
+    public WalletService(UserRepository userRepository, BlockchainClient blockchainClient, AddressHistoryClient addressHistoryClient, WalletSocketClient walletSocketClient) {
         this.userRepository = userRepository;
         this.blockchainClient = blockchainClient;
         this.addressHistoryClient = addressHistoryClient;
+        this.walletSocketClient = walletSocketClient;
     }
 
     public BalanceResponse getBalance(long userId) {
         User user = findUser(userId, "Saldo");
+        
+        verifyWalletExists(user.getEthereumAddress());
 
         BalanceResult balance;
         try {
@@ -97,5 +103,29 @@ public class WalletService {
             throw new ApiException(500, "INTERNAL_ERROR", "Erro interno.");
         }
         return user.orElseThrow(ApiException::tokenInvalid);
+    }
+
+    private void verifyWalletExists(String ethereumAddress) {
+        try {
+            boolean exists = walletSocketClient.walletExists(ethereumAddress);
+
+            if (!exists) {
+                throw new ApiException(
+                        404,
+                        "WALLET_NOT_FOUND",
+                        "Carteira não encontrada no Blockchain."
+                );
+            }
+
+        } catch (IOException | ClassNotFoundException e) {
+            log.warn("Carteira: falha na verificação via socket ({})",
+                    e.getClass().getSimpleName());
+
+            throw new ApiException(
+                    502,
+                    "BLOCKCHAIN_UNAVAILABLE",
+                    "Não foi possível verificar a carteira agora. Tente novamente."
+            );
+        }
     }
 }
